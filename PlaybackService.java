@@ -523,24 +523,6 @@ public class PlaybackService extends Service {
         stopForeground(true);
         stopSelf();
     }
-
-    @Override
-    public void onTaskRemoved(Intent rootIntent) {
-        if (nativeMode) {
-            // já está tocando sozinho: não faz nada
-        } else if (playing && queue != null && !queue.isEmpty()) {
-            // Reserva: se a tela não passou a vez ao serviço, passa agora.
-            main.postDelayed(new Runnable() {
-                @Override public void run() {
-                    if (!nativeMode && inst == PlaybackService.this) startNative();
-                }
-            }, 1200);
-        } else {
-            stopFg();
-        }
-        super.onTaskRemoved(rootIntent);
-    }
-
     @Override
     public void onDestroy() {
         inst = null;
@@ -550,4 +532,9 @@ public class PlaybackService extends Service {
         unregisterNoisy();
         try {
             session.setActive(false);
-            
+            session.release();
+        } catch (Exception e) {
+        }
+        super.onDestroy();
+    }
+}
