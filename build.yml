@@ -1,0 +1,60 @@
+name: Gerar APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Criar projeto Capacitor
+        run: |
+          npm init -y
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          mkdir -p www
+          cp index.html www/index.html
+          cat > capacitor.config.json <<'EOF2'
+          {"appId":"com.meureprodutor.app","appName":"Meu Reprodutor","webDir":"www"}
+          EOF2
+          npx cap add android
+
+      - name: Instalar o leitor de músicas e a reprodução em segundo plano
+        run: |
+          PKG=android/app/src/main/java/com/meureprodutor/app
+          mkdir -p $PKG
+          cp MusicScanner.java PlaybackPlugin.java PlaybackService.java MainActivity.java $PKG/
+          python3 - <<'PY'
+          p='android/app/src/main/AndroidManifest.xml'
+          s=open(p,encoding='utf-8').read()
+          perms=['READ_EXTERNAL_STORAGE','READ_MEDIA_AUDIO','FOREGROUND_SERVICE','FOREGROUND_SERVICE_MEDIA_PLAYBACK','POST_NOTIFICATIONS','WAKE_LOCK']
+          add=''.join('    <uses-permission android:name="android.permission.%s" />\n' % x for x in perms)
+          s=s.replace('<application', add+'    <application',1)
+          svc='        <service android:name="com.meureprodutor.app.PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>'
+          s=s.replace('</application>', svc,1)
+          open(p,'w',encoding='utf-8').write(s)
+          PY
+          npx cap sync android
+
+      - name: Compilar
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MeuReprodutor-APK
+          path: android/app/build/outputs/apk/debug/*.apk
