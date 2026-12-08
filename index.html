@@ -227,7 +227,7 @@ return isA?`<div class="ac"><div class="cw" onclick="selAlb=AL[${n}].k;render()"
 else{if(tab=="pl")h=back("Playlists","selPl=null;render()",PT[selPl]||"📁 "+esc(selPl));else if(tab=="alb"||tab=="art")h=back(albMode=="a"?"Álbuns":"Artistas","selAlb=null;render()",esc(selAlb));
 const r=view();const _cu=tab=="pl"&&selPl&&selPl[0]!="_";h+=`<div class="cnt"><span>${r.length} ${r.length==1?"música":"músicas"}</span>${_cu?`<button class="pbtn" onclick="plPick(selPl)" aria-label="Adicionar músicas">＋</button>`:""}</div>`+(_cu&&!r.length?`<div class="it pr" onclick="plPick(selPl)"><div class="cv" style="font-size:30px;color:var(--a)">＋</div><div class="n"><b>Adicionar músicas</b></div></div>`:"")+r.map(item).join("")||`<div class="empty">${P.length?"Nada por aqui ainda 🔍":(NP?"Baixe músicas e puxe a tela para atualizar 🔄":"Adicione músicas do seu celular 📱")}</div>`}
 $("hm").innerHTML=tab=="all"?home():"";$("ls").innerHTML=h;$("bf").textContent=cur>=0&&fav.includes(P[cur].n)?"❤️":"🤍";showLyr();renderStrip()}
-const item=i=>{const p=P[i];return `<div class="it ${i==cur?"cur":""}" onclick="${i==cur?"openNP()":`play(${i});if(cf('opennp'))openNP()`}"><div class="cv" style="${p.cv?`background-image:url(${p.cv})`:""}">${p.cv?"":i==cur&&!au.paused?"🔊":"🎶"}</div><div class="n"><b>${esc(p.t||p.n)}</b><small>${esc(p.a||"Artista desconhecido")}${st[p.n]?" · "+st[p.n]+"×":""}</small></div><button onclick="event.stopPropagation();tf(${i})">${fav.includes(p.n)?"❤️":"🤍"}</button><button onclick="event.stopPropagation();menu(${i})">⋯</button></div>`};
+const item=i=>{const p=P[i];return `<div class="it ${i==cur?"cur":""}" onclick="${i==cur?"openNP()":`play(${i})`}"><div class="cv" style="${p.cv?`background-image:url(${p.cv})`:""}">${p.cv?"":i==cur&&!au.paused?"🔊":"🎶"}</div><div class="n"><b>${esc(p.t||p.n)}</b><small>${esc(p.a||"Artista desconhecido")}${st[p.n]?" · "+st[p.n]+"×":""}</small></div><button onclick="event.stopPropagation();tf(${i})">${fav.includes(p.n)?"❤️":"🤍"}</button><button onclick="event.stopPropagation();menu(${i})">⋯</button></div>`};
 function greet(){const h=new Date().getHours();return h>=5&&h<12?"Bom dia":h>=12&&h<18?"Boa tarde":"Boa noite"}
 setInterval(()=>{const e=$("gr");if(e)e.textContent=greet()+"! 👋"},30000);
 document.addEventListener("visibilitychange",()=>{const e=$("gr");if(e)e.textContent=greet()+"! 👋"});
@@ -236,7 +236,7 @@ $("sx").onclick=()=>{$("q").value="";$("sb").style.display="none";document.query
 function home(){const h=new Date().getHours(),g=greet();
 const c=(ic,t,n,tb)=>`<div class="hc" onclick="tab='${tb}';selPl=null;render()"><div style="font-size:30px">${ic}</div><b>${t}</b><small>${n}</small></div>`;
 const rec=P.map((p,i)=>i).filter(i=>st[P[i].n]).sort((x,y)=>st[P[y].n]-st[P[x].n]).slice(0,3);
-return `<div class="hero"><h2 id="gr">${g}! 👋</h2><p>O que vamos ouvir hoje?</p><div class="row"><button class="add" style="background:var(--s2);color:var(--txt)" onclick="$('f').click()">📂 Adicionar músicas</button>${NP?`<button class="add" style="background:var(--s2);color:var(--txt)" onclick="pickDir()">🔄 Atualizar músicas</button>`:""}${NP?`<button class="add" style="background:var(--s2);color:var(--txt)" onclick="diagScan()">🔎 Diagnóstico</button>`:`${window.showDirectoryPicker?`<button class="add" style="background:var(--s2);color:var(--txt)" onclick="addDir()">➕ Outra pasta</button>`:""}`}</div>${NP?`<small class="sy">📲 Músicas baixadas (Downloads e Música) entram sozinhas</small>`:DIRS.length?`<small class="sy" style="cursor:pointer" onclick="${dirOk?'showLF()':'reactivate()'}">${dirOk?"✅ Sincronizando: "+DIRS.map(d=>esc(d.name)).join(", ")+(LASTDIRN!=null?" · "+LASTDIRN+" na pasta (toque para ver)":""):"⚠️ Toque aqui para reativar a pasta"}</small>`:""}</div><div style="height:14px"></div>`}
+return `<div class="hero"><h2 id="gr">${g}! 👋</h2><p>O que vamos ouvir hoje?</p><div class="row"><button class="add" style="background:var(--s2);color:var(--txt)" onclick="$('f').click()">📂 Adicionar músicas</button>${NP?`<button class="add" style="background:var(--s2);color:var(--txt)" onclick="pickDir()">🔄 Atualizar músicas</button>`:""}${NP?``:`${window.showDirectoryPicker?`<button class="add" style="background:var(--s2);color:var(--txt)" onclick="addDir()">➕ Outra pasta</button>`:""}`}</div>${NP?`<small class="sy">📲 Músicas baixadas (Downloads e Música) entram sozinhas</small>`:DIRS.length?`<small class="sy" style="cursor:pointer" onclick="${dirOk?'showLF()':'reactivate()'}">${dirOk?"✅ Sincronizando: "+DIRS.map(d=>esc(d.name)).join(", ")+(LASTDIRN!=null?" · "+LASTDIRN+" na pasta (toque para ver)":""):"⚠️ Toque aqui para reativar a pasta"}</small>`:""}</div><div style="height:14px"></div>`}
 let Q=[],dp,nowIn=true,oc=0,lt=0;
 function prep(i,t){cur=i;const p=P[i];if(auto)paint(p);au.src=p.u;au.addEventListener("loadedmetadata",()=>{au.currentTime=t},{once:true});
 $("tt").textContent=p.t||p.n;onTrack(p);$("ts").textContent=p.a||"Artista desconhecido";const a=$("art");a.style.backgroundImage=p.cv?`url(${p.cv})`:"";a.textContent=p.cv?"":"🎧";render()}
@@ -255,8 +255,9 @@ P.push({k,o:oo,n:f.name.replace(/\.[^.]+$/,""),t:o.TIT2,a:o.TPE1,al:o.TALB,cv:o.
 function menu(i){const p=P[i];MP=p;const fv=fav.includes(p.n),b=(a,t,x)=>`<button class="o2" ${x||""} onclick="mAct('${a}')">${t}</button>`;
  sheet(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><div class="cv" style="width:56px;height:56px;min-width:56px;border-radius:12px;${p.cv?`background-image:url(${p.cv})`:""}">${p.cv?"":"🎶"}</div><div style="min-width:0"><div style="font-weight:800;font-size:17px;line-height:1.2">${esc(p.t||p.n)}</div><div style="color:var(--mut);font-size:14px;margin-top:2px">${esc(ark(p))}</div></div></div>`
  +b("pl","📁 Adicionar a uma lista")+b("share","📤 Compartilhar")
- +`<div class="mg">${b("alb","💿 Álbum")}${b("art","👤 Artista")}${b("cv","🖼 Capa")}${b("ly","📝 Letra")}</div>`+b("rm","🗑 Remover do app",'style="color:var(--ok)"'))}
-function mAct(a){const p=MP,i=P.indexOf(p);if(i<0)return cls();
+ +`<div class="mg">${b("alb","💿 Álbum")}${b("art","👤 Artista")}${b("cv","🖼 Capa")}${b("ly","📝 Letra")}</div>`+b("rm","🗑 Remover do app",'style="color:var(--ok)"')+b("all","🧹 Apagar tudo",'style="color:var(--ok)"'))}
+function delAll(){if(!P.length)return;if(!confirm("Apagar TODAS as "+P.length+" músicas do app? Os arquivos continuam no celular, mas elas não voltam ao atualizar."))return;P.forEach(p=>{HID.add(p.k);dbDel(p.k)});W("hid",[...HID]);Q=[];au.pause();au.removeAttribute("src");cur=-1;P.length=0;closeNP();render();showMini();toast("Todas as músicas foram apagadas ✓")}
+function mAct(a){const p=MP,i=P.indexOf(p);if(a=="all"){cls();return delAll()}if(i<0)return cls();
  if(a=="share")return shareMenu();
  if(a=="cv")return cvSearch(i);if(a=="ly")return lySearch(i);if(a=="pl")return addPl(i);
  cls();
@@ -653,4 +654,34 @@ if(NP){setTimeout(()=>scanNative(true),700);document.addEventListener("visibilit
 async function natCovers(){if(!NP)return;let c=0;for(const p of P){if(!p.nat||p.cv||p.cvt)continue;p.cvt=1;
  try{const r=await NP.cover({id:p.nid,path:p.path});if(r&&r.path){p.cv=Capacitor.convertFileSrc(r.path);if(++c%6==0)later()}}catch(e){}}
  if(c){later()}}
+
+/* Reprodução em segundo plano + mídia na tela de bloqueio (Android) */
+(function(){try{
+ const PB=(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())?Capacitor.Plugins.Playback:null;
+ if(!PB)return;
+ let sentKey=null,tm=null;
+ async function push(){
+  const p=P[cur];
+  if(!p){if(sentKey!==null){sentKey=null;try{PB.stop()}catch(e){}}return}
+  const o={title:p.t||p.n,artist:p.a||"Meu Reprodutor",playing:!au.paused,pos:Math.floor((au.currentTime||0)*1000),dur:isFinite(au.duration)?Math.floor(au.duration*1000):0,speed:au.playbackRate||1};
+  const key=p.k||p.n,isNew=key!==sentKey;
+  if(isNew){sentKey=key;o.art=""}
+  try{PB.update(o)}catch(e){}
+  if(isNew){
+   let a=null;try{a=await artData(p)}catch(e){}
+   if(!a){try{a=gen(p)}catch(e){}}
+   if(a&&sentKey===key){try{PB.update(Object.assign({},o,{art:a,playing:!au.paused,pos:Math.floor((au.currentTime||0)*1000)}))}catch(e){}}
+  }
+ }
+ function soon(){clearTimeout(tm);tm=setTimeout(push,150)}
+ ["play","pause","seeked","loadedmetadata","durationchange","ratechange"].forEach(ev=>au.addEventListener(ev,soon));
+ PB.addListener("action",e=>{
+  const a=e&&e.action;
+  if(a==="play"){userPause=false;if(ac)ac.resume();au.play()}
+  else if(a==="pause"){userPause=true;au.pause()}
+  else if(a==="next")$("nx").click();
+  else if(a==="prev")$("pv").click();
+  else if(a==="seek"&&typeof e.pos==="number")au.currentTime=e.pos/1000;
+ });
+}catch(e){}})();
 </script></body></html>
