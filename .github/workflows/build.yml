@@ -31,25 +31,21 @@ jobs:
           EOF2
           npx cap add android
 
-      - name: Instalar o leitor de músicas
+      - name: Instalar o leitor de musicas e a reproducao em segundo plano
         run: |
           PKG=android/app/src/main/java/com/meureprodutor/app
-          cp MusicScanner.java $PKG/MusicScanner.java
-          cat > $PKG/MainActivity.java <<'EOF2'
-          package com.meureprodutor.app;
-
-          import android.os.Bundle;
-          import com.getcapacitor.BridgeActivity;
-
-          public class MainActivity extends BridgeActivity {
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  registerPlugin(MusicScanner.class);
-                  super.onCreate(savedInstanceState);
-              }
-          }
-          EOF2
-          sed -i 's|<application|<uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/><uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/><application|' android/app/src/main/AndroidManifest.xml
+          mkdir -p $PKG
+          cp MusicScanner.java PlaybackPlugin.java PlaybackService.java MainActivity.java $PKG/
+          python3 - <<'PY'
+          p='android/app/src/main/AndroidManifest.xml'
+          s=open(p,encoding='utf-8').read()
+          perms=['READ_EXTERNAL_STORAGE','READ_MEDIA_AUDIO','FOREGROUND_SERVICE','FOREGROUND_SERVICE_MEDIA_PLAYBACK','POST_NOTIFICATIONS','WAKE_LOCK']
+          add=''.join('    <uses-permission android:name="android.permission.%s" />\n' % x for x in perms)
+          s=s.replace('<application', add+'    <application',1)
+          svc='        <service android:name="com.meureprodutor.app.PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>'
+          s=s.replace('</application>', svc,1)
+          open(p,'w',encoding='utf-8').write(s)
+          PY
           npx cap sync android
 
       - name: Compilar
@@ -61,4 +57,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: MeuReprodutor-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/debug/*.apk
