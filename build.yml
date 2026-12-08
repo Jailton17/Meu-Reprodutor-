@@ -31,7 +31,7 @@ jobs:
           EOF2
           npx cap add android
 
-      - name: Instalar o leitor de músicas e a reprodução em segundo plano
+      - name: Instalar o leitor de musicas e a reproducao em segundo plano
         run: |
           PKG=android/app/src/main/java/com/meureprodutor/app
           mkdir -p $PKG
@@ -47,6 +47,11 @@ jobs:
           open(p,'w',encoding='utf-8').write(s)
           PY
           npx cap sync android
+
+      - name: Usar chave de assinatura fixa
+        run: |
+          mkdir -p ~/.android
+          cp debug.keystore ~/.android/debug.keystore
 
       - name: Compilar
         run: |
