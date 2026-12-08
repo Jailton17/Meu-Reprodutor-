@@ -1,0 +1,64 @@
+name: Gerar APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Criar projeto Capacitor
+        run: |
+          npm init -y
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          mkdir -p www
+          cp index.html www/index.html
+          cat > capacitor.config.json <<'EOF2'
+          {"appId":"com.meureprodutor.app","appName":"Meu Reprodutor","webDir":"www"}
+          EOF2
+          npx cap add android
+
+      - name: Instalar o leitor de músicas
+        run: |
+          PKG=android/app/src/main/java/com/meureprodutor/app
+          cp MusicScanner.java $PKG/MusicScanner.java
+          cat > $PKG/MainActivity.java <<'EOF2'
+          package com.meureprodutor.app;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(MusicScanner.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          EOF2
+          sed -i 's|<application|<uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/><uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/><application|' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+
+      - name: Compilar
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MeuReprodutor-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
