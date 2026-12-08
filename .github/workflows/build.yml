@@ -48,6 +48,11 @@ jobs:
           PY
           npx cap sync android
 
+      - name: Usar chave de assinatura fixa
+        run: |
+          mkdir -p ~/.android
+          cp debug.keystore ~/.android/debug.keystore
+
       - name: Compilar
         run: |
           cd android
