@@ -7,11 +7,17 @@ import android.util.Base64;
 
 import androidx.core.content.ContextCompat;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @CapacitorPlugin(name = "Playback")
 public class PlaybackPlugin extends Plugin {
@@ -71,4 +77,53 @@ public class PlaybackPlugin extends Plugin {
         if (s != null) s.stopFg();
         call.resolve();
     }
-}
+
+    /** O app envia as próximas músicas, para o serviço continuar sozinho se o app for fechado. */
+    @PluginMethod
+    public void setQueue(PluginCall call) {
+        try {
+            JSArray arr = call.getArray("items");
+            List<PlaybackService.Track> l = new ArrayList<>();
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.getJSONObject(i);
+                    String path = o.optString("path", "");
+                    if (path.isEmpty()) continue;
+                    PlaybackService.Track t = new PlaybackService.Track();
+                    t.path = path;
+                    t.title = o.optString("t", "");
+                    t.artist = o.optString("a", "");
+                    t.key = o.optString("k", "");
+                    l.add(t);
+                }
+            }
+            PlaybackService.queue = l;
+            Boolean r = call.getBoolean("rep", false);
+            PlaybackService.queueRep = r != null && r;
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** O app reaberto pergunta se o serviço está tocando sozinho (e onde). */
+    @PluginMethod
+    public void nativeState(PluginCall call) {
+        PlaybackService s = PlaybackService.inst;
+        if (s == null) {
+            JSObject o = new JSObject();
+            o.put("active", false);
+            call.resolve(o);
+        } else {
+            call.resolve(s.nativeState());
+        }
+    }
+
+    /** O app reaberto assume a reprodução de volta. */
+    @PluginMethod
+    public void takeBack(PluginCall call) {
+        PlaybackService s = PlaybackService.inst;
+        if (s != null) s.takeBack();
+        call.resolve();
+    }
+            }
