@@ -3,6 +3,8 @@ package com.meureprodutor.app;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Base64;
 
 import androidx.core.content.ContextCompat;
@@ -14,10 +16,9 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-import org.json.JSONObject;
-
 import java.util.ArrayList;
-import java.util.List;
+
+import org.json.JSONObject;
 
 @CapacitorPlugin(name = "Playback")
 public class PlaybackPlugin extends Plugin {
@@ -72,58 +73,55 @@ public class PlaybackPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void stop(PluginCall call) {
-        PlaybackService s = PlaybackService.inst;
-        if (s != null) s.stopFg();
-        call.resolve();
-    }
-
-    /** O app envia as próximas músicas, para o serviço continuar sozinho se o app for fechado. */
-    @PluginMethod
-    public void setQueue(PluginCall call) {
+    public void queue(PluginCall call) {
         try {
             JSArray arr = call.getArray("items");
-            List<PlaybackService.Track> l = new ArrayList<>();
+            ArrayList<PlaybackService.Track> l = new ArrayList<PlaybackService.Track>();
             if (arr != null) {
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject o = arr.getJSONObject(i);
-                    String path = o.optString("path", "");
-                    if (path.isEmpty()) continue;
-                    PlaybackService.Track t = new PlaybackService.Track();
-                    t.path = path;
-                    t.title = o.optString("t", "");
-                    t.artist = o.optString("a", "");
-                    t.key = o.optString("k", "");
-                    l.add(t);
+                    l.add(new PlaybackService.Track(
+                            o.optString("path", ""),
+                            o.optString("title", ""),
+                            o.optString("artist", ""),
+                            o.optString("key", "")));
                 }
             }
             PlaybackService.queue = l;
-            Boolean r = call.getBoolean("rep", false);
-            PlaybackService.queueRep = r != null && r;
+            PlaybackService.repeat = call.getBoolean("repeat", false);
             call.resolve();
         } catch (Exception e) {
             call.reject(String.valueOf(e.getMessage()));
         }
     }
 
-    /** O app reaberto pergunta se o serviço está tocando sozinho (e onde). */
     @PluginMethod
-    public void nativeState(PluginCall call) {
-        PlaybackService s = PlaybackService.inst;
-        if (s == null) {
-            JSObject o = new JSObject();
-            o.put("active", false);
-            call.resolve(o);
+    public void sync(PluginCall call) {
+        JSObject o = new JSObject();
+        final PlaybackService s = PlaybackService.inst;
+        if (s != null && s.nativeMode) {
+            o.put("active", true);
+            o.put("key", s.nativeKey());
+            o.put("pos", s.nativePos());
+            o.put("playing", s.nativePlaying());
+            if (call.getBoolean("release", false)) {
+                new Handler(Looper.getMainLooper()).post(new Runnable() {
+                    @Override
+                    public void run() {
+                        s.releaseNative();
+                    }
+                });
+            }
         } else {
-            call.resolve(s.nativeState());
+            o.put("active", false);
         }
+        call.resolve(o);
     }
 
-    /** O app reaberto assume a reprodução de volta. */
     @PluginMethod
-    public void takeBack(PluginCall call) {
+    public void stop(PluginCall call) {
         PlaybackService s = PlaybackService.inst;
-        if (s != null) s.takeBack();
+        if (s != null) s.stopFg();
         call.resolve();
     }
-            }
+}

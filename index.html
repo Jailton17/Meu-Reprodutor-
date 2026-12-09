@@ -658,12 +658,23 @@ async function natCovers(){if(!NP)return;let c=0;for(const p of P){if(!p.nat||p.
  const PB=(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())?Capacitor.Plugins.Playback:null;
  if(!PB)return;
  let sentKey=null,tm=null;
+ function buildQ(){
+  const c=P[cur];if(!c||!c.path)return[];
+  const it=p=>({path:p.path,title:p.t||p.n,artist:p.a||"Meu Reprodutor",key:p.k||p.n});
+  const out=[c],seen=new Set([c]);
+  for(const x of Q){if(out.length>=1e9)break;if(x&&x.path&&!seen.has(x)&&P.indexOf(x)>=0){out.push(x);seen.add(x)}}
+  if(shuf){const pool=P.filter(p=>p.path&&!seen.has(p));for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}for(const p of pool){if(out.length>=1e9)break;out.push(p)}}
+  else{const base=P.indexOf(out[out.length-1]);for(let k=1;k<P.length&&out.length<1e9;k++){const p=P[(base+k)%P.length];if(p.path&&!seen.has(p)){out.push(p);seen.add(p)}}}
+  return out.map(it)}
+ let qsig="";
+ function sendQ(){try{const sg=cur+"|"+P.length+"|"+Q.length+"|"+(shuf?1:0)+"|"+(rep?1:0);if(sg===qsig)return;const q=buildQ();if(q.length){qsig=sg;PB.queue({items:q,repeat:!!rep})}}catch(e){}}
  async function push(){
   const p=P[cur];
   if(!p){if(sentKey!==null){sentKey=null;try{PB.stop()}catch(e){}}return}
   const o={title:p.t||p.n,artist:p.a||"Meu Reprodutor",playing:!au.paused,pos:Math.floor((au.currentTime||0)*1000),dur:isFinite(au.duration)?Math.floor(au.duration*1000):0,speed:au.playbackRate||1};
   const key=p.k||p.n,isNew=key!==sentKey;
   if(isNew){sentKey=key;o.art=""}
+  sendQ();
   try{PB.update(o)}catch(e){}
   if(isNew){
    let a=null;try{a=await artData(p)}catch(e){}
@@ -673,6 +684,20 @@ async function natCovers(){if(!NP)return;let c=0;for(const p of P){if(!p.nat||p.
  }
  function soon(){clearTimeout(tm);tm=setTimeout(push,150)}
  ["play","pause","seeked","loadedmetadata","durationchange","ratechange"].forEach(ev=>au.addEventListener(ev,soon));
+ setInterval(()=>{if(!au.paused&&cur>=0)sendQ()},15000);
+ (function(){let st=null,n=0;const t=setInterval(async()=>{
+  if(++n>120){clearInterval(t);return}
+  try{
+   if(!st){const r=await PB.sync({release:false});if(!r||!r.active){clearInterval(t);return}st=r}
+   const j=P.findIndex(p=>(p.k||p.n)==st.key);
+   if(j<0)return;
+   clearInterval(t);
+   const r=(await PB.sync({release:true}))||st;
+   prep(j,(r.pos||0)/1000);
+   if(r.playing){au.addEventListener("loadedmetadata",()=>{userPause=false;if(ac)ac.resume();au.play().catch(()=>{})},{once:true})}
+   setMeta(P[j])
+  }catch(e){}
+ },500)})();
  PB.addListener("action",e=>{
   const a=e&&e.action;
   if(a==="play"){userPause=false;if(ac)ac.resume();au.play()}
