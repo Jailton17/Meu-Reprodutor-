@@ -477,7 +477,7 @@ function renderCfg(){const sw=k=>`<button class="sw${CFG[k]?" y":""}" role="swit
  <div class="cs2">Letras e capas</div>
  ${row("Buscar letras e capas","Procura sozinho na internet",`<button class="sw${CFG.autolyr?" y":""}" role="switch" aria-checked="${!!CFG.autolyr}" aria-label="Buscar letras e capas" onclick="setCf('autolyr',${!CFG.autolyr});setCf('autocv',CFG.autolyr)"></button>`)}
  ${HID.size?`<div class="cs2">Biblioteca</div>`+act("👁 Mostrar músicas removidas",HID.size+(HID.size==1?" música oculta":" músicas ocultas"),"unhide();renderCfg()"):""}
- <div class="cs2">Dados</div>${act("💾 Fazer backup","Copia favoritas, playlists e ajustes","closeCfg();bkExp()")}${act("📥 Restaurar backup","Cola o texto do backup","closeCfg();bkImp()")}`;
+ <div class="cs2">Dados</div>${act("💾 Fazer backup","Copia favoritas, playlists e ajustes","closeCfg();bkExp()")}${act("📥 Restaurar backup","Cola o texto do backup","closeCfg();bkImp()")}${act("🩺 Diagnóstico do player","Mostra o que o player fez ao fechar a janela","closeCfg();showDiag()")}`;
  e.scrollTop=top}
 function openCfg(){renderCfg();$("cfg").classList.add("open")}
 function closeCfg(){$("cfg").classList.remove("open")}
@@ -495,6 +495,10 @@ async function bkExp(){cls();const t=bkData();let ok=false;try{await navigator.c
  if(ok)return toast("Backup copiado ✓ Cole em Notas ou mande para você mesmo");
  sheet(`<h3>💾 Backup</h3><p style="line-height:1.5;margin-bottom:8px">Segure o texto, escolha Selecionar tudo e Copiar. Guarde em Notas ou mande para você mesmo.</p><textarea readonly style="width:100%;height:40vh;background:transparent;color:inherit;border:1px solid #666;border-radius:12px;padding:10px;font-size:12px">${esc(t)}</textarea><button class="o2" onclick="cls()">Fechar</button>`)}
 function bkImp(){cls();sheet(`<h3>📥 Restaurar backup</h3><p style="line-height:1.5;margin-bottom:8px">Cole aqui o texto do backup e toque em Restaurar.</p><textarea id="bkt" style="width:100%;height:30vh;background:transparent;color:inherit;border:1px solid #666;border-radius:12px;padding:10px;font-size:12px"></textarea><button class="o2" onclick="bkGo()">Restaurar</button><button class="o2" onclick="cls()">Cancelar</button>`)}
+const APPV="nativo-2026-12-09b";
+async function showDiag(){let r={};try{r=await Capacitor.Plugins.Playback.diag({})}catch(e){r={log:"(sem resposta do plugin: "+e+")",queue:0}}
+ sheet(`<h3>🩺 Diagnóstico</h3><p style="line-height:1.5;margin-bottom:8px">Versão do app: ${APPV}<br>Fila no player nativo: ${r.queue||0} faixas<br>Envio da fila: ${esc(window.__qn||"nenhum")}</p><textarea readonly style="width:100%;height:36vh;background:transparent;color:inherit;border:1px solid #666;border-radius:12px;padding:10px;font-size:12px">${esc(r.log||"(vazio)")}</textarea><button class="o2" onclick="diagClear()">Limpar</button><button class="o2" onclick="cls()">Fechar</button>`)}
+async function diagClear(){try{await Capacitor.Plugins.Playback.diag({clear:true})}catch(e){}showDiag()}
 function bkGo(){try{const o=JSON.parse($("bkt").value.trim());if(o.app!=="reprodutor"||!o.ls)throw 0;if(!confirm("Restaurar este backup? Favoritas, playlists e ajustes atuais serão substituídos."))return;for(const k in o.ls){try{localStorage.setItem(k,o.ls[k])}catch(e){}}toast("Backup restaurado ✓");setTimeout(()=>location.reload(),700)}catch(e){toast("Texto de backup inválido")}}
 
 function refreshCur(p){csSig="";lastSig="";render();if(P[cur]===p){setNpBg(p);if(auto)paint(p);setMeta(p)}}
@@ -667,7 +671,7 @@ async function natCovers(){if(!NP)return;let c=0;for(const p of P){if(!p.nat||p.
   else{const base=P.indexOf(out[out.length-1]);for(let k=1;k<P.length&&out.length<1e9;k++){const p=P[(base+k)%P.length];if(p.path&&!seen.has(p)){out.push(p);seen.add(p)}}}
   return out.map(it)}
  let qsig="";
- function sendQ(){try{const sg=cur+"|"+P.length+"|"+Q.length+"|"+(shuf?1:0)+"|"+(rep?1:0);if(sg===qsig)return;const q=buildQ();if(q.length){qsig=sg;PB.queue({items:q,repeat:!!rep})}}catch(e){}}
+ function sendQ(){try{const sg=cur+"|"+P.length+"|"+Q.length+"|"+(shuf?1:0)+"|"+(rep?1:0);if(sg===qsig)return;const q=buildQ();if(!q.length){window.__qn="fila vazia (faixa sem caminho)";return}qsig=sg;window.__qn="enviando "+q.length;const pr=PB.queue({items:q,repeat:!!rep});if(pr&&pr.then)pr.then(()=>{window.__qn="enviada: "+q.length+" faixas"},e=>{window.__qn="erro ao enviar: "+(e&&e.message||e)})}catch(e){window.__qn="erro: "+e}}
  async function push(){
   const p=P[cur];
   if(!p){if(sentKey!==null){sentKey=null;try{PB.stop()}catch(e){}}return}

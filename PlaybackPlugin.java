@@ -119,6 +119,16 @@ public class PlaybackPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void diag(PluginCall call) {
+        JSObject o = new JSObject();
+        android.content.SharedPreferences sp = getContext().getSharedPreferences("diag", android.content.Context.MODE_PRIVATE);
+        o.put("log", sp.getString("log", ""));
+        o.put("queue", PlaybackService.queue == null ? 0 : PlaybackService.queue.size());
+        if (call.getBoolean("clear", false)) sp.edit().remove("log").commit();
+        call.resolve(o);
+    }
+
+    @PluginMethod
     public void stop(PluginCall call) {
         PlaybackService s = PlaybackService.inst;
         if (s != null) s.stopFg();

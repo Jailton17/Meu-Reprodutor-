@@ -76,6 +76,21 @@ public class PlaybackService extends Service {
         }
     };
 
+    static void diag(android.content.Context c, String m) {
+        try {
+            android.content.SharedPreferences sp = c.getSharedPreferences("diag", android.content.Context.MODE_PRIVATE);
+            String line = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date()) + " " + m + "\n";
+            String all = sp.getString("log", "") + line;
+            if (all.length() > 3000) all = all.substring(all.length() - 3000);
+            sp.edit().putString("log", all).commit();
+        } catch (Exception e) {
+        }
+    }
+
+    private void d(String m) {
+        diag(this, m);
+    }
+
     @Override
     public IBinder onBind(Intent i) {
         return null;
@@ -85,6 +100,7 @@ public class PlaybackService extends Service {
     public void onCreate() {
         super.onCreate();
         inst = this;
+        d("serviço criado");
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel c = new NotificationChannel(CH, "Reprodução", NotificationManager.IMPORTANCE_LOW);
             c.setShowBadge(false);
@@ -285,6 +301,7 @@ public class PlaybackService extends Service {
     private synchronized void startNative() {
         List<Track> q = queue;
         if (q == null || q.isEmpty() || q.get(0).path == null || q.get(0).path.isEmpty()) {
+            d("fila vazia ou sem caminho: parando");
             stopFg();
             return;
         }
@@ -294,6 +311,7 @@ public class PlaybackService extends Service {
         if (est < 0) est = 0;
         nativeMode = true;
         errs = 0;
+        d("assumindo o som: posição=" + est + " ms");
         playIndex(0, est);
     }
 
@@ -348,6 +366,7 @@ public class PlaybackService extends Service {
             playing = false;
             refresh();
         } catch (Exception e) {
+            d("erro ao abrir " + t.path + ": " + e);
             onErr(mp);
         }
     }
@@ -362,8 +381,10 @@ public class PlaybackService extends Service {
             x.start();
             playing = true;
             speed = 1f;
+            d("tocando no player nativo: " + title);
             refresh();
         } catch (Exception e) {
+            d("erro ao iniciar: " + e);
         }
     }
 
@@ -382,6 +403,7 @@ public class PlaybackService extends Service {
         if (!nativeMode) return;
         if (x != null && x != mp) return;
         List<Track> q = queue;
+        d("erro do player, tentativa " + errs);
         if (++errs > 5 || q == null || q.isEmpty()) {
             stopFg();
             return;
@@ -442,6 +464,7 @@ public class PlaybackService extends Service {
 
     @SuppressWarnings("deprecation")
     synchronized void stopFg() {
+        d("stopFg chamado");
         releasePlayer();
         nativeMode = false;
         fg = false;
@@ -452,15 +475,24 @@ public class PlaybackService extends Service {
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
+        List<Track> q = queue;
+        d("janela fechada: tocando=" + playing + " fg=" + fg + " nativo=" + nativeMode
+                + " fila=" + (q == null ? -1 : q.size())
+                + (q != null && !q.isEmpty() ? " primeira=" + q.get(0).path : ""));
         if (!nativeMode) {
-            if (playing && fg) startNative();
-            else stopFg();
+            if (playing && fg) {
+                startNative();
+            } else {
+                d("não assumi: não estava tocando");
+                stopFg();
+            }
         }
         super.onTaskRemoved(rootIntent);
     }
 
     @Override
     public void onDestroy() {
+        d("serviço destruído");
         inst = null;
         releasePlayer();
         try {
