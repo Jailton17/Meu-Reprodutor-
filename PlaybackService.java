@@ -64,6 +64,7 @@ public class PlaybackService extends Service {
     private MediaPlayer mp;
     private int qi = 0;
     private int errs = 0;
+    private boolean prepared = false;
     private AudioManager am;
 
     private final AudioManager.OnAudioFocusChangeListener focusL = new AudioManager.OnAudioFocusChangeListener() {
@@ -155,7 +156,7 @@ public class PlaybackService extends Service {
     }
 
     private synchronized void refresh() {
-        if (nativeMode && mp != null) {
+        if (nativeMode && mp != null && prepared) {
             try {
                 pos = mp.getCurrentPosition();
                 int d = mp.getDuration();
@@ -281,6 +282,7 @@ public class PlaybackService extends Service {
     }
 
     private void releasePlayer() {
+        prepared = false;
         if (mp != null) {
             try {
                 mp.setOnCompletionListener(null);
@@ -358,6 +360,8 @@ public class PlaybackService extends Service {
             m.setOnErrorListener(new MediaPlayer.OnErrorListener() {
                 @Override
                 public boolean onError(MediaPlayer x, int what, int extra) {
+                    d("erro do player what=" + what + " extra=" + extra);
+                    if (what == -38) return true;
                     onErr(x);
                     return true;
                 }
@@ -375,6 +379,7 @@ public class PlaybackService extends Service {
         if (x != mp || !nativeMode) return;
         try {
             errs = 0;
+            prepared = true;
             dur = x.getDuration();
             if (startMs > 0 && startMs < dur) x.seekTo((int) startMs);
             requestFocus();
@@ -412,7 +417,7 @@ public class PlaybackService extends Service {
     }
 
     private synchronized void nativeAct(String a, long p) {
-        if (mp == null) return;
+        if (mp == null || !prepared) return;
         try {
             if (a.equals("play")) {
                 requestFocus();
@@ -442,7 +447,7 @@ public class PlaybackService extends Service {
 
     synchronized long nativePos() {
         try {
-            return mp != null ? mp.getCurrentPosition() : pos;
+            return (mp != null && prepared) ? mp.getCurrentPosition() : pos;
         } catch (Exception e) {
             return pos;
         }
@@ -450,7 +455,7 @@ public class PlaybackService extends Service {
 
     synchronized boolean nativePlaying() {
         try {
-            return mp != null && mp.isPlaying();
+            return mp != null && prepared && mp.isPlaying();
         } catch (Exception e) {
             return false;
         }
