@@ -89,10 +89,19 @@ public class PlaybackPlugin extends Plugin {
             }
             PlaybackService.queue = l;
             PlaybackService.repeat = call.getBoolean("repeat", false);
+            PlaybackService s = PlaybackService.inst;
+            if (s != null) s.ensurePre();
             call.resolve();
         } catch (Exception e) {
             call.reject(String.valueOf(e.getMessage()));
         }
+    }
+
+    @PluginMethod
+    public void prewarm(PluginCall call) {
+        PlaybackService s = PlaybackService.inst;
+        if (s != null) s.prewarm(call.getBoolean("on", false));
+        call.resolve();
     }
 
     @PluginMethod

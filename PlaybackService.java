@@ -64,8 +64,14 @@ public class PlaybackService extends Service {
     private MediaPlayer mp;
     private int qi = 0;
     private int errs = 0;
-    private boolean prepared = false;
     private AudioManager am;
+
+    /* Player "pré-aquecido": preparado em silêncio enquanto a janela está oculta,
+       para assumir o som sem pausa quando a janela for fechada. */
+    private MediaPlayer pre;
+    private String prePath;
+    private boolean preReady = false;
+    private boolean armed = false;
 
     private final AudioManager.OnAudioFocusChangeListener focusL = new AudioManager.OnAudioFocusChangeListener() {
         @Override
@@ -153,10 +159,132 @@ public class PlaybackService extends Service {
         speed = i.getFloatExtra("speed", 1f);
         updAt = SystemClock.elapsedRealtime();
         refresh();
+        ensurePre();
+    }
+
+    synchronized void prewarm(boolean on) {
+        armed = on;
+        if (on) ensurePre();
+        else releasePre();
+    }
+
+    synchronized void ensurePre() {
+        if (!armed || nativeMode || !playing) return;
+        List<Track> q = queue;
+        if (q == null || q.isEmpty()) return;
+        final String path = q.get(0).path;
+        if (path == null || path.isEmpty()) return;
+        if (pre != null && path.equals(prePath)) return;
+        releasePre();
+        try {
+            final MediaPlayer m = new MediaPlayer();
+            pre = m;
+            prePath = path;
+            preReady = false;
+            m.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build());
+            m.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
+            FileInputStream fis = new FileInputStream(path);
+            try {
+                m.setDataSource(fis.getFD());
+            } finally {
+                fis.close();
+            }
+            m.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+                @Override
+                public void onPrepared(MediaPlayer x) {
+                    synchronized (PlaybackService.this) {
+                        if (x == pre) preReady = true;
+                    }
+                }
+            });
+            m.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                @Override
+                public boolean onError(MediaPlayer x, int what, int extra) {
+                    synchronized (PlaybackService.this) {
+                        if (x == pre) releasePre();
+                    }
+                    return true;
+                }
+            });
+            m.prepareAsync();
+            d("player nativo pré-aquecido");
+        } catch (Exception e) {
+            d("erro ao pré-aquecer: " + e);
+            releasePre();
+        }
+    }
+
+    private synchronized void releasePre() {
+        if (pre != null) {
+            try {
+                pre.setOnPreparedListener(null);
+                pre.setOnErrorListener(null);
+            } catch (Exception e) {
+            }
+            try {
+                pre.release();
+            } catch (Exception e) {
+            }
+            pre = null;
+        }
+        prePath = null;
+        preReady = false;
+    }
+
+    /* Assume o som com o player já preparado. Retorna false se não houver um pronto. */
+    private synchronized boolean adoptPre(long est) {
+        List<Track> q = queue;
+        if (pre == null || !preReady || q == null || q.isEmpty()
+                || q.get(0).path == null || !q.get(0).path.equals(prePath)) {
+            return false;
+        }
+        MediaPlayer m = pre;
+        pre = null;
+        prePath = null;
+        preReady = false;
+        try {
+            Track t = q.get(0);
+            releasePlayer();
+            qi = 0;
+            title = t.title;
+            artist = t.artist;
+            mp = m;
+            m.setOnPreparedListener(null);
+            m.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                @Override
+                public void onCompletion(MediaPlayer x) {
+                    onDone(x);
+                }
+            });
+            m.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                @Override
+                public boolean onError(MediaPlayer x, int what, int extra) {
+                    onErr(x);
+                    return true;
+                }
+            });
+            dur = m.getDuration();
+            if (est > 0 && est < dur) m.seekTo((int) est);
+            requestFocus();
+            m.start();
+            playing = true;
+            speed = 1f;
+            d("assumido sem pausa (player pré-aquecido)");
+            refresh();
+            if (art == null) art = loadArt(t.path);
+            return true;
+        } catch (Exception e) {
+            d("erro ao usar player pré-aquecido: " + e);
+            releasePlayer();
+            return false;
+        }
     }
 
     private synchronized void refresh() {
-        if (nativeMode && mp != null && prepared) {
+        if (nativeMode && mp != null) {
             try {
                 pos = mp.getCurrentPosition();
                 int d = mp.getDuration();
@@ -282,7 +410,6 @@ public class PlaybackService extends Service {
     }
 
     private void releasePlayer() {
-        prepared = false;
         if (mp != null) {
             try {
                 mp.setOnCompletionListener(null);
@@ -314,6 +441,7 @@ public class PlaybackService extends Service {
         nativeMode = true;
         errs = 0;
         d("assumindo o som: posição=" + est + " ms");
+        if (adoptPre(est)) return;
         playIndex(0, est);
     }
 
@@ -360,8 +488,6 @@ public class PlaybackService extends Service {
             m.setOnErrorListener(new MediaPlayer.OnErrorListener() {
                 @Override
                 public boolean onError(MediaPlayer x, int what, int extra) {
-                    d("erro do player what=" + what + " extra=" + extra);
-                    if (what == -38) return true;
                     onErr(x);
                     return true;
                 }
@@ -379,7 +505,6 @@ public class PlaybackService extends Service {
         if (x != mp || !nativeMode) return;
         try {
             errs = 0;
-            prepared = true;
             dur = x.getDuration();
             if (startMs > 0 && startMs < dur) x.seekTo((int) startMs);
             requestFocus();
@@ -417,7 +542,7 @@ public class PlaybackService extends Service {
     }
 
     private synchronized void nativeAct(String a, long p) {
-        if (mp == null || !prepared) return;
+        if (mp == null) return;
         try {
             if (a.equals("play")) {
                 requestFocus();
@@ -447,7 +572,7 @@ public class PlaybackService extends Service {
 
     synchronized long nativePos() {
         try {
-            return (mp != null && prepared) ? mp.getCurrentPosition() : pos;
+            return mp != null ? mp.getCurrentPosition() : pos;
         } catch (Exception e) {
             return pos;
         }
@@ -455,7 +580,7 @@ public class PlaybackService extends Service {
 
     synchronized boolean nativePlaying() {
         try {
-            return mp != null && prepared && mp.isPlaying();
+            return mp != null && mp.isPlaying();
         } catch (Exception e) {
             return false;
         }
@@ -470,6 +595,8 @@ public class PlaybackService extends Service {
     @SuppressWarnings("deprecation")
     synchronized void stopFg() {
         d("stopFg chamado");
+        releasePre();
+        armed = false;
         releasePlayer();
         nativeMode = false;
         fg = false;
@@ -499,6 +626,7 @@ public class PlaybackService extends Service {
     public void onDestroy() {
         d("serviço destruído");
         inst = null;
+        releasePre();
         releasePlayer();
         try {
             session.setActive(false);
